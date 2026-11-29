@@ -88,7 +88,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <div style="min-width:0">
         <h1>Boul974 Mobile</h1>
         <div class="filename" id="fileName">Aucun fichier ouvert</div>
-        <div class="filename" id="appVer">Version 4 · 29/11/2026</div>
+        <div class="filename" id="appVer">Version 5 · 29/11/2026</div>
       </div>
       <label class="btn primary" for="fileInput" style="flex-direction:row">Ouvrir
         <input id="fileInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -434,16 +434,29 @@ async function saveFile(btn){
     zip.file("xl/workbook.xml",wbx);
     const out=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6},mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     const name=/\.xlsx$/i.test(S.name)?S.name:S.name+".xlsx";
-    const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-    const file=new File([out],name,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",lastModified:Date.now()});
+    S.prepared={out,name,n:S.queue.length,warn:[...new Set(warn)]};
+    renderSharePanel(btn);
+  }catch(err){toast("Échec : "+(err&&err.message||"inconnu"));btn.disabled=false;btn.textContent="Enregistrer le fichier"}
+}
+function renderSharePanel(btn){
+  const P=S.prepared;const host=btn.parentNode;btn.hidden=true;
+  const box=h("div",{class:"card",id:"sharePanel",style:"border-color:var(--accent)"});
+  const shareBtn=h("button",{class:"btn primary"},"Partager le fichier");
+  const ask=h("div",{hidden:true,style:"display:flex;flex-direction:column;gap:8px"},
+    h("p",{style:"margin:0;font-weight:600",text:"Le fichier a-t-il bien été remplacé ?"}),
+    h("div",{class:"row2"},
+      h("button",{class:"btn primary",onclick:async()=>{const n=P.n;S.queue=[];saveQueue();S.prepared=null;await loadBuffer(P.out,P.name);
+        toast(n+" saisie(s) enregistrée(s)"+(P.warn.length?" · plus de lignes préparées dans "+P.warn.join(", "):""))}},"Oui"),
+      h("button",{class:"btn",onclick:()=>{S.prepared=null;renderAttente();toast("Saisies gardées en attente")}},"Non")));
+  shareBtn.addEventListener("click",()=>{
+    const file=new File([P.out],P.name,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",lastModified:Date.now()});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
-      try{await navigator.share({files:[file]})}catch(e){if(e&&e.name==="AbortError")throw{code:"declined"};throw e}}
-    else{const a=h("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove()}
-    const n=S.queue.length;S.queue=[];saveQueue();await loadBuffer(out,name);
-    toast(n+" saisie(s) enregistrée(s)"+(warn.length?" · plus de lignes préparées dans "+[...new Set(warn)].join(", "):""));
-  }catch(err){
-    const c=err&&err.code;toast(c==="declined"?"Enregistrement annulé. Les saisies restent en attente.":c==="rate_limited"?"Patientez puis réessayez.":"Échec : "+(err&&err.message||"inconnu"));
-    btn.disabled=false;btn.textContent="Enregistrer le fichier"}
+      navigator.share({files:[file]}).catch(()=>{}).finally(()=>{ask.hidden=false});
+    }else{const a=h("a",{href:URL.createObjectURL(file),download:P.name});document.body.append(a);a.click();a.remove();ask.hidden=false}
+  });
+  box.append(h("p",{style:"margin:0",text:"Fichier prêt : "+P.name}),shareBtn,
+    h("p",{class:"note",text:"Puis touchez le raccourci « Enregistrer Boul974 »."}),ask);
+  host.insertBefore(box,btn);
 }
 
 /* ---------- navigation ---------- */
