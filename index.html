@@ -88,7 +88,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <div style="min-width:0">
         <h1>Boul974 Mobile</h1>
         <div class="filename" id="fileName">Aucun fichier ouvert</div>
-        <div class="filename" id="appVer">Version 5 · 29/11/2026</div>
+        <div class="filename" id="appVer">Version 6 · 29/11/2026</div>
       </div>
       <label class="btn primary" for="fileInput" style="flex-direction:row">Ouvrir
         <input id="fileInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -292,7 +292,7 @@ const FORMS=[["prod","Fournées"],["inv","Invendus"],["temp","Températures"],["
 function renderChips(){const c=$("#formChips");c.replaceChildren(...FORMS.map(([id,l])=>h("button",{class:"chip",role:"tab","aria-pressed":String(S.form===id),onclick:()=>{S.form=id;renderChips();renderForm()}},l)))}
 function dateField(id){return h("label",{for:id},"Date",h("input",{type:"date",id,value:store.get("b974_date_"+S.form)||todayIso(),onchange:e=>{store.set("b974_date_"+S.form,e.target.value);renderForm()}}))}
 const queuedFor=(sheet,dIso)=>S.queue.filter(o=>o.sheet===sheet&&o.date===dIso);
-function addOps(ops,msg){S.queue.push(...ops);saveQueue();toast(msg);renderForm()}
+function addOps(ops,msg){ops.forEach(o=>{o.file=S.name;o.at=Date.now()});S.queue.push(...ops);saveQueue();toast(msg);renderForm()}
 const nVal=v=>({t:"n",v}),sVal=v=>({t:"s",v});
 function numInput(id,ph,step){return h("input",{type:"number",inputmode:"decimal",step:step||"any",min:"0",id,placeholder:ph||""})}
 
@@ -391,7 +391,9 @@ function renderAttente(){
   const v=$("#view-attente");v.replaceChildren();
   const c=h("div",{class:"card"},h("h2",{text:"Saisies à enregistrer"}));v.append(c);
   if(!S.queue.length){c.append(h("p",{class:"muted",text:"Rien en attente. Les saisies ajoutées apparaissent ici jusqu'à l'enregistrement du fichier."}));return}
-  c.append(h("ul",{class:"list"},...S.queue.map((o,i)=>h("li",null,h("span",{text:o.label}),h("button",{class:"btn small","aria-label":"Retirer",onclick:()=>{S.queue.splice(i,1);saveQueue();renderAll()}},"Retirer")))));
+  const old=S.queue.filter(o=>o.file!==S.name).length;
+  if(old)c.append(h("p",{class:"alert",text:old+" saisie(s) faite(s) sur un autre fichier ou une session précédente (en orange). Retirez-les si elles sont déjà dans Excel."}));
+  c.append(h("ul",{class:"list"},...S.queue.map((o,i)=>h("li",{style:o.file!==S.name?"color:var(--warn)":null},h("span",{text:o.label}),h("button",{class:"btn small","aria-label":"Retirer",onclick:()=>{S.queue.splice(i,1);saveQueue();renderAll()}},"Retirer")))));
   const btn=h("button",{class:"btn primary",id:"saveBtn",onclick:()=>saveFile(btn)},"Enregistrer le fichier");
   c.append(btn,h("p",{class:"note",text:"Ensuite, dans la feuille de partage, touchez le raccourci « Enregistrer Boul974 » : il remplace l'ancien fichier. (« Enregistrer dans Fichiers » crée une copie « … 2 ».)"}));
 }
@@ -454,7 +456,7 @@ function renderSharePanel(btn){
       navigator.share({files:[file]}).catch(()=>{}).finally(()=>{ask.hidden=false});
     }else{const a=h("a",{href:URL.createObjectURL(file),download:P.name});document.body.append(a);a.click();a.remove();ask.hidden=false}
   });
-  box.append(h("p",{style:"margin:0",text:"Fichier prêt : "+P.name}),shareBtn,
+  box.append(h("p",{style:"margin:0",text:"Fichier prêt : "+P.name}),h("p",{class:"muted",style:"margin:0",text:"Contient : "+S.queue.map(o=>o.label).join(" ; ")}),shareBtn,
     h("p",{class:"note",text:"Puis touchez le raccourci « Enregistrer Boul974 »."}),ask);
   host.insertBefore(box,btn);
 }
