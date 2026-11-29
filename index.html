@@ -88,7 +88,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <div style="min-width:0">
         <h1>Boul974 Mobile</h1>
         <div class="filename" id="fileName">Aucun fichier ouvert</div>
-        <div class="filename" id="appVer">Version 7 · 29/11/2026</div>
+        <div class="filename" id="appVer">Version 8 · 29/11/2026</div>
       </div>
       <label class="btn primary" for="fileInput" style="flex-direction:row">Ouvrir
         <input id="fileInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -214,10 +214,17 @@ async function loadBuffer(buf,name){
   S.month=vs.some(v=>monthKey(v)===cur)||!vs.length?cur:monthKey(Math.max(...vs));
   saveQueue();renderAll();show("resume");
 }
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const FSA=!IOS&&typeof window.showOpenFilePicker==="function";
+S.handle=null;
+if(FSA){document.querySelector('label[for="fileInput"]').addEventListener("click",async ev=>{ev.preventDefault();
+  try{const [hd]=await window.showOpenFilePicker({types:[{description:"Classeur Excel",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}}],multiple:false});
+    const f=await hd.getFile();const eb=$("#errBox");if(eb)eb.hidden=true;S.handle=hd;await loadBuffer(new Uint8Array(await f.arrayBuffer()),f.name)}
+  catch(err){if(err&&err.name==="AbortError")return;showErr(err&&err.message||String(err))}})}
 function showErr(t){let e=$("#errBox");if(!e){e=h("div",{id:"errBox",class:"card",style:"border-color:var(--bad);background:var(--bad-soft)"});$("main").prepend(e)}
   e.replaceChildren(h("h3",{text:"Erreur à l'ouverture"}),h("p",{text:t}),h("p",{class:"muted",text:"Faites une capture de ce cadre pour la transmettre."}));e.hidden=false}
 $("#fileInput").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const eb=$("#errBox");if(eb)eb.hidden=true;
-  try{await loadBuffer(new Uint8Array(await f.arrayBuffer()),f.name)}catch(err){showErr((f.name||"?")+" : "+(err&&err.message||String(err)||"fichier illisible"))}e.target.value=""});
+  try{await loadBuffer(new Uint8Array(await f.arrayBuffer()),f.name);S.handle=null}catch(err){showErr((f.name||"?")+" : "+(err&&err.message||String(err)||"fichier illisible"))}e.target.value=""});
 
 /* ---------- référentiels ---------- */
 function listCol(sheet,col){const out=[];for(const r of R(sheet).slice(2)){const v=r&&r[col];if(filled(v))out.push(v)}return out}
@@ -396,7 +403,9 @@ function renderAttente(){
   if(old)c.append(h("p",{class:"alert",text:old+" saisie(s) faite(s) sur un autre fichier ou une session précédente (en orange). Retirez-les si elles sont déjà dans Excel."}));
   c.append(h("ul",{class:"list"},...S.queue.map((o,i)=>h("li",{style:o.file!==S.name?"color:var(--warn)":null},h("span",{text:o.label}),h("button",{class:"btn small","aria-label":"Retirer",onclick:()=>{S.queue.splice(i,1);saveQueue();renderAll()}},"Retirer")))));
   const btn=h("button",{class:"btn primary",id:"saveBtn",onclick:()=>saveFile(btn)},"Enregistrer le fichier");
-  c.append(btn,h("p",{class:"note",text:"Ensuite, dans la feuille de partage, touchez le raccourci « Enregistrer Boul974 » : il remplace l'ancien fichier. (« Enregistrer dans Fichiers » crée une copie « … 2 ».)"}));
+  if(!IOS)btn.textContent="Enregistrer";
+  c.append(btn,h("p",{class:"note",text:IOS?"Ensuite, dans la feuille de partage, touchez le raccourci « Enregistrer Boul974 » : il remplace l'ancien fichier. (« Enregistrer dans Fichiers » crée une copie « … 2 ».)":
+    (S.handle?"Le fichier ouvert sera remplacé directement.":"Le fichier sera téléchargé sous le même nom. Remplacez l'ancien par celui-ci (dossier Téléchargements). Astuce : avec Chrome ou Edge, le fichier est remplacé directement.")}));
 }
 
 function colNum(c){let n=0;for(const ch of c)n=n*26+ch.charCodeAt(0)-64;return n}
@@ -438,13 +447,19 @@ async function saveFile(btn){
     const out=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6},mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     const name=/\.xlsx$/i.test(S.name)?S.name:S.name+".xlsx";
     S.prepared={out,name,n:S.queue.length,warn:[...new Set(warn)]};
+    if(IOS){renderSharePanel(btn);return}
+    if(S.handle){try{const w=await S.handle.createWritable();await w.write(new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));await w.close();
+        const P=S.prepared;S.queue=[];saveQueue();S.prepared=null;await loadBuffer(P.out,P.name);
+        toast(P.n+" saisie(s) enregistrée(s) dans "+P.name+(P.warn.length?" · plus de lignes préparées dans "+P.warn.join(", "):""));return}
+      catch(err){if(err&&err.name==="AbortError"){toast("Enregistrement annulé");btn.disabled=false;btn.textContent="Enregistrer";return}
+        S.handle=null;toast("Écriture directe refusée : téléchargement à la place")}}
     renderSharePanel(btn);
   }catch(err){toast("Échec : "+(err&&err.message||"inconnu"));btn.disabled=false;btn.textContent="Enregistrer le fichier"}
 }
 function renderSharePanel(btn){
   const P=S.prepared;const host=btn.parentNode;btn.hidden=true;
   const box=h("div",{class:"card",id:"sharePanel",style:"border-color:var(--accent)"});
-  const shareBtn=h("button",{class:"btn primary"},"Partager le fichier");
+  const shareBtn=h("button",{class:"btn primary"},IOS?"Partager le fichier":"Télécharger le fichier");
   const ask=h("div",{hidden:true,style:"display:flex;flex-direction:column;gap:8px"},
     h("p",{style:"margin:0;font-weight:600",text:"Le fichier a-t-il bien été remplacé ?"}),
     h("div",{class:"row2"},
@@ -453,12 +468,12 @@ function renderSharePanel(btn){
       h("button",{class:"btn",onclick:()=>{S.prepared=null;renderAttente();toast("Saisies gardées en attente")}},"Non")));
   shareBtn.addEventListener("click",()=>{
     const file=new File([P.out],P.name,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",lastModified:Date.now()});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
+    if(IOS&&navigator.canShare&&navigator.canShare({files:[file]})){
       navigator.share({files:[file]}).catch(()=>{}).finally(()=>{ask.hidden=false});
     }else{const a=h("a",{href:URL.createObjectURL(file),download:P.name});document.body.append(a);a.click();a.remove();ask.hidden=false}
   });
   box.append(h("p",{style:"margin:0",text:"Fichier prêt : "+P.name}),h("p",{class:"muted",style:"margin:0",text:"Contient : "+S.queue.map(o=>o.label).join(" ; ")}),shareBtn,
-    h("p",{class:"note",text:"Puis touchez le raccourci « Enregistrer Boul974 »."}),ask);
+    h("p",{class:"note",text:IOS?"Puis touchez le raccourci « Enregistrer Boul974 ».":"Puis remplacez l'ancien fichier par celui téléchargé (même nom)."}),ask);
   host.insertBefore(box,btn);
 }
 
