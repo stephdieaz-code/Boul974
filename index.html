@@ -62,7 +62,7 @@ input,select{font:16px var(--f-body);color:var(--fg);background:var(--bg);border
 input[type=number]{font-variant-numeric:tabular-nums}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lines{display:flex;flex-direction:column}
-.line{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .line.three{grid-template-columns:minmax(0,1fr) 78px 104px}
 .line .nm{font-size:.92rem;min-width:0}
 .line .sub{font-size:.75rem;color:var(--muted)}
@@ -88,7 +88,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <div style="min-width:0">
         <h1>Boul974 Mobile</h1>
         <div class="filename" id="fileName">Aucun fichier ouvert</div>
-        <div class="filename" id="appVer">Version 6 · 29/11/2026</div>
+        <div class="filename" id="appVer">Version 7 · 29/11/2026</div>
       </div>
       <label class="btn primary" for="fileInput" style="flex-direction:row">Ouvrir
         <input id="fileInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -179,7 +179,7 @@ const todayIso=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezone
 const todaySerial=()=>isoToSerial(todayIso());
 const monthKey=s=>serialToIso(s).slice(0,7);
 const nowHM=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
-const num=v=>typeof v==="number"?v:(v===""||v==null?NaN:Number(String(v).replace(",",".")));
+const num=v=>{if(typeof v==="number")return v;if(v==null)return NaN;const t=String(v).replace(/[\s\u00a0\u202f]/g,"").replace(",",".").replace(/^\u2212/,"-");return t===""||!/^-?\d*\.?\d+$|^-?\d+\.$/.test(t)?NaN:Number(t)};
 const filled=v=>v!=null&&v!=="";
 function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>e.hidden=true,2600)}
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -294,7 +294,7 @@ function dateField(id){return h("label",{for:id},"Date",h("input",{type:"date",i
 const queuedFor=(sheet,dIso)=>S.queue.filter(o=>o.sheet===sheet&&o.date===dIso);
 function addOps(ops,msg){ops.forEach(o=>{o.file=S.name;o.at=Date.now()});S.queue.push(...ops);saveQueue();toast(msg);renderForm()}
 const nVal=v=>({t:"n",v}),sVal=v=>({t:"s",v});
-function numInput(id,ph,step){return h("input",{type:"number",inputmode:"decimal",step:step||"any",min:"0",id,placeholder:ph||""})}
+function numInput(id,ph,step){return h("input",{type:"text",inputmode:"decimal",autocomplete:"off",id,placeholder:ph||""})}
 
 function renderForm(){
   const host=$("#formHost");host.replaceChildren();const f=S.form;
@@ -326,9 +326,10 @@ function renderForm(){
     for(const [i,e] of equipements().entries()){
       const st=h("span",{class:"pill",text:"plage "+NUM.format(e.min)+" à "+NUM.format(e.max)+" °C"});
       const act=h("input",{type:"text",id:"ac_"+i,placeholder:"Action corrective (obligatoire si alerte)",hidden:true});
-      const inp=h("input",{type:"number",inputmode:"decimal",step:"0.1",id:"t_"+i,placeholder:"°C",oninput:()=>{const t=num(inp.value);
+      const inp=h("input",{type:"text",inputmode:"decimal",autocomplete:"off",id:"t_"+i,placeholder:"°C",oninput:()=>{const t=num(inp.value);
         if(isNaN(t)){st.className="pill";act.hidden=true;return}const bad=t<e.min||t>e.max;st.className="pill "+(bad?"bad":"ok");st.textContent=bad?"ALERTE":"OK";act.hidden=!bad}});
-      box.append(h("div",{class:"line"},h("div",{class:"nm"},e.nom,h("div",null,st)),inp),act)}
+      const pm=h("button",{class:"btn small",type:"button","aria-label":"Changer le signe",onclick:()=>{const v=inp.value.trim();inp.value=v.startsWith("-")?v.slice(1):"-"+v;inp.dispatchEvent(new Event("input"))}},"±");
+      box.append(h("div",{class:"line"},h("div",{class:"nm"},e.nom,h("div",null,st)),h("div",{style:"display:flex;gap:4px"},pm,inp)),act)}
     card.append(box,h("button",{class:"btn primary",onclick:()=>{
       const visa=$("#visa").value;if(!visa)return toast("Choisissez le visa");store.set("b974_visa",visa);
       const dIso=store.get("b974_date_temp")||todayIso(),ds=isoToSerial(dIso),hm=$("#hTemp").value||nowHM();const ops=[];
@@ -363,8 +364,8 @@ function renderForm(){
     const A=Object.fromEntries(articles().map(a=>[a.nom,a]));const lines=pend.filter(p=>p.cmd===cur);const box=h("div",{class:"lines"});
     lines.forEach((l,i)=>{const a=A[l.art]||{};const px=!isNaN(l.prix)?l.prix:a.prix;
       box.append(h("div",{class:"line three"},h("div",{class:"nm"},l.art,h("div",{class:"sub",text:"reste "+NUM.format(l.reste)+" "+(a.unite||"")})),
-        h("input",{type:"number",inputmode:"decimal",step:"any",min:"0",id:"rq_"+i,value:String(l.reste),"aria-label":"Quantité reçue"}),
-        h("input",{type:"number",inputmode:"decimal",step:"0.01",min:"0",id:"rp_"+i,value:isNaN(px)?"":String(px),"aria-label":"Prix HT unitaire"})))});
+        h("input",{type:"text",inputmode:"decimal",autocomplete:"off",id:"rq_"+i,value:String(l.reste).replace(".",","),"aria-label":"Quantité reçue"}),
+        h("input",{type:"text",inputmode:"decimal",autocomplete:"off",id:"rp_"+i,value:isNaN(px)?"":String(px).replace(".",","),"aria-label":"Prix HT unitaire"})))});
     card.append(h("div",{class:"line three muted"},h("span",{text:"Article"}),h("span",{text:"Qté reçue"}),h("span",{text:"Prix HT / unité"})),box,
       h("p",{class:"note",text:"Mettez 0 si un article n'est pas arrivé. Une livraison partielle laisse un reliquat à recevoir."}),
       h("button",{class:"btn primary",onclick:()=>{const dIso=store.get("b974_date_recep")||todayIso(),ds=isoToSerial(dIso);const ops=[];
