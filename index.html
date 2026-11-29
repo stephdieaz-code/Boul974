@@ -88,6 +88,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <div style="min-width:0">
         <h1>Boul974 Mobile</h1>
         <div class="filename" id="fileName">Aucun fichier ouvert</div>
+        <div class="filename" id="appVer">Version 4 · 29/11/2026</div>
       </div>
       <label class="btn primary" for="fileInput" style="flex-direction:row">Ouvrir
         <input id="fileInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -213,8 +214,10 @@ async function loadBuffer(buf,name){
   S.month=vs.some(v=>monthKey(v)===cur)||!vs.length?cur:monthKey(Math.max(...vs));
   saveQueue();renderAll();show("resume");
 }
-$("#fileInput").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;
-  try{await loadBuffer(new Uint8Array(await f.arrayBuffer()),f.name)}catch(err){toast(err.message||"Fichier illisible")}e.target.value=""});
+function showErr(t){let e=$("#errBox");if(!e){e=h("div",{id:"errBox",class:"card",style:"border-color:var(--bad);background:var(--bad-soft)"});$("main").prepend(e)}
+  e.replaceChildren(h("h3",{text:"Erreur à l'ouverture"}),h("p",{text:t}),h("p",{class:"muted",text:"Faites une capture de ce cadre pour la transmettre."}));e.hidden=false}
+$("#fileInput").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const eb=$("#errBox");if(eb)eb.hidden=true;
+  try{await loadBuffer(new Uint8Array(await f.arrayBuffer()),f.name)}catch(err){showErr((f.name||"?")+" : "+(err&&err.message||String(err)||"fichier illisible"))}e.target.value=""});
 
 /* ---------- référentiels ---------- */
 function listCol(sheet,col){const out=[];for(const r of R(sheet).slice(2)){const v=r&&r[col];if(filled(v))out.push(v)}return out}
