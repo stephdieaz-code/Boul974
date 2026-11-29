@@ -103,7 +103,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
       <ol class="steps">
         <li>Touchez <b>Ouvrir</b> et choisissez <b>Boul974_Gestion.xlsx</b> dans Fichiers (iCloud Drive ou Google Drive).</li>
         <li>Consultez le résumé, saisissez fournées, invendus, températures, Z, réceptions, inventaires.</li>
-        <li>Touchez <b>Enregistrer le fichier</b>, puis <b>Enregistrer dans Fichiers</b> au même endroit, en remplaçant l'ancien.</li>
+        <li>Touchez <b>Enregistrer le fichier</b>, puis le raccourci <b>Enregistrer Boul974</b> : l'ancien fichier est remplacé.</li>
       </ol>
       <p class="note">Le fichier reste sur votre téléphone : rien n'est envoyé sur internet. Les calculs (CUMP, stock, tableau de bord) se refont à l'ouverture dans Excel.</p>
     </div>
@@ -390,7 +390,7 @@ function renderAttente(){
   if(!S.queue.length){c.append(h("p",{class:"muted",text:"Rien en attente. Les saisies ajoutées apparaissent ici jusqu'à l'enregistrement du fichier."}));return}
   c.append(h("ul",{class:"list"},...S.queue.map((o,i)=>h("li",null,h("span",{text:o.label}),h("button",{class:"btn small","aria-label":"Retirer",onclick:()=>{S.queue.splice(i,1);saveQueue();renderAll()}},"Retirer")))));
   const btn=h("button",{class:"btn primary",id:"saveBtn",onclick:()=>saveFile(btn)},"Enregistrer le fichier");
-  c.append(btn,h("p",{class:"note",text:"Ensuite : « Enregistrer dans Fichiers », même dossier, même nom, puis « Remplacer ». Si l'iPhone crée « … 2.xlsx », supprimez l'ancien et renommez."}));
+  c.append(btn,h("p",{class:"note",text:"Ensuite, dans la feuille de partage, touchez le raccourci « Enregistrer Boul974 » : il remplace l'ancien fichier. (« Enregistrer dans Fichiers » crée une copie « … 2 ».)"}));
 }
 
 function colNum(c){let n=0;for(const ch of c)n=n*26+ch.charCodeAt(0)-64;return n}
@@ -432,9 +432,9 @@ async function saveFile(btn){
     const out=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6},mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     const name=/\.xlsx$/i.test(S.name)?S.name:S.name+".xlsx";
     const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-    const file=new File([blob],name,{type:blob.type});
+    const file=new File([out],name,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",lastModified:Date.now()});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
-      try{await navigator.share({files:[file],title:name})}catch(e){if(e&&e.name==="AbortError")throw{code:"declined"};throw e}}
+      try{await navigator.share({files:[file]})}catch(e){if(e&&e.name==="AbortError")throw{code:"declined"};throw e}}
     else{const a=h("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove()}
     const n=S.queue.length;S.queue=[];saveQueue();await loadBuffer(out,name);
     toast(n+" saisie(s) enregistrée(s)"+(warn.length?" · plus de lignes préparées dans "+[...new Set(warn)].join(", "):""));
